@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Upload courier transactions</title>
+<style>
+  :root { --ink:#17212b; --muted:#5a6875; --line:#d5dce2; --bg:#f3f5f7; --accent:#0b5c8a; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.5 "Segoe UI",system-ui,sans-serif; }
+  main { max-width:1080px; margin:0 auto; padding:40px 20px 64px; }
+  h1 { font-size:26px; margin:0 0 20px; }
+  h2 { font-size:18px; margin:28px 0 8px; }
+  p { margin:0 0 12px; }
+  .panel { background:#fff; border:1px solid var(--line); border-radius:8px; padding:24px; }
+  .error { background:#fdeceb; border:1px solid #e3a6a1; color:#7d1d16; border-radius:8px; padding:12px 16px; margin-bottom:20px; }
+  .muted { color:var(--muted); }
+  input[type=file] { display:block; margin:8px 0 20px; font:inherit; max-width:100%; }
+  button { font:inherit; font-weight:600; color:#fff; background:var(--accent); border:0; border-radius:6px; padding:10px 20px; cursor:pointer; }
+  button:hover { background:#084a70; }
+  button:disabled { background:#8a98a4; cursor:default; }
+  a { color:var(--accent); }
+  :focus-visible { outline:3px solid #7db8dc; outline-offset:2px; }
+  dl { display:grid; grid-template-columns:max-content 1fr; gap:6px 24px; margin:0 0 20px; }
+  dt { color:var(--muted); } dd { margin:0; font-weight:600; font-variant-numeric:tabular-nums; }
+  .actions { display:flex; gap:20px; align-items:center; flex-wrap:wrap; }
+  .scroll { overflow:auto; max-height:380px; border:1px solid var(--line); border-radius:6px; }
+  table { border-collapse:collapse; font-size:13px; width:100%; }
+  th,td { text-align:left; padding:7px 10px; border-bottom:1px solid var(--line); white-space:nowrap; }
+  th { background:#e9eef2; position:sticky; top:0; }
+</style>
+</head>
+<body>
+<main>
+<h1>Upload courier transactions</h1>
+{% if error %}<div class="error" role="alert">{{ error }}</div>{% endif %}
+
+{% if done %}
+<div class="panel">
+  <h2 style="margin-top:0">Upload finished</h2>
+  <dl>
+    <dt>Rows added</dt><dd>{{ "{:,}".format(inserted) }}</dd>
+    <dt>Skipped, AWB already saved</dt><dd>{{ "{:,}".format(skipped) }}</dd>
+    <dt>Not uploaded, invalid</dt><dd>{{ "{:,}".format(rejected) }}</dd>
+    <dt>Table</dt><dd>{{ target }}</dd>
+  </dl>
+  <a href="/">Upload another report</a>
+</div>
+
+{% elif report %}
+<div class="panel">
+  <dl>
+    <dt>File</dt><dd>{{ filename }}</dd>
+    {% if report.period %}<dt>Report period</dt><dd>{{ report.period }}</dd>{% endif %}
+    <dt>New rows to add</dt><dd>{{ "{:,}".format(new) }}</dd>
+    <dt>Will be skipped, AWB already saved</dt><dd>{{ "{:,}".format(existing) }}</dd>
+    <dt>Invalid, will not be uploaded</dt><dd>{{ "{:,}".format(report.rejected|length) }}</dd>
+    <dt>Undelivered, delivery date left empty</dt><dd>{{ "{:,}".format(report.cleared_dates) }}</dd>
+    <dt>Table</dt><dd>{{ target }}</dd>
+  </dl>
+  <form class="actions" method="post" action="/upload" data-busy="Uploading…">
+    <input type="hidden" name="token" value="{{ token }}">
+    {% if new %}<button>Add {{ "{:,}".format(new) }} rows</button>{% else %}<strong>Nothing new to add.</strong>{% endif %}
+    <a href="/">Choose a different file</a>
+  </form>
+
+  {% if report.rejected %}
+  <h2>Invalid rows</h2>
+  <div class="scroll"><table>
+    <tr><th>Row</th><th>AWB No.</th><th>Problem</th></tr>
+    {% for number, awb, reason in report.rejected[:200] %}<tr><td>{{ number }}</td><td>{{ awb }}</td><td>{{ reason }}</td></tr>{% endfor %}
+  </table></div>
+  {% if report.rejected|length > 200 %}<p class="muted">Showing the first 200.</p>{% endif %}
+  {% endif %}
+
+  {% if report.time_warnings %}
+  <h2>Impossible delivery times</h2>
+  <p class="muted">These rows are uploaded with an empty delivery time. The original text stays in last_scan if the report has it there.</p>
+  <div class="scroll"><table>
+    <tr><th>Row</th><th>AWB No.</th><th>Time in report</th></tr>
+    {% for number, awb, value in report.time_warnings[:200] %}<tr><td>{{ number }}</td><td>{{ awb }}</td><td>{{ value }}</td></tr>{% endfor %}
+  </table></div>
+  {% if report.time_warnings|length > 200 %}<p class="muted">Showing the first 200.</p>{% endif %}
+  {% endif %}
+
+  <h2>First 10 rows</h2>
+  <div class="scroll" tabindex="0"><table>
+    <tr>{% for c in columns %}<th>{{ c.heading }}</th>{% endfor %}</tr>
+    {% for row in report.rows[:10] %}<tr>{% for c in columns %}<td>{{ row[c.name] if row[c.name] is not none else "" }}</td>{% endfor %}</tr>{% endfor %}
+  </table></div>
+</div>
+
+{% else %}
+<div class="panel">
+  <form method="post" action="/preview" enctype="multipart/form-data" data-busy="Reading file…">
+    <label for="report"><strong>Transaction report</strong> (ReportExcel.xls, as downloaded)</label>
+    <input id="report" type="file" name="report" accept=".xls,.html,.htm" required>
+    <button>Preview</button>
+  </form>
+  <p class="muted" style="margin:16px 0 0">Nothing is saved until you confirm on the next page.</p>
+</div>
+{% endif %}
+</main>
+<script>
+  document.querySelectorAll("form[data-busy]").forEach(form => form.addEventListener("submit", () => {
+    const button = form.querySelector("button");
+    if (button) { button.disabled = true; button.textContent = form.dataset.busy; }
+  }));
+</script>
+</body>
+</html>

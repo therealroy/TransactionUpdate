@@ -1,0 +1,12 @@
+# Local settings and passwords
+.env
+
+# Python
+venv/
+__pycache__/
+*.pyc
+
+# Reports and exports contain business data
+*.xls
+*.xlsx
+*.csv
