@@ -1,154 +1,69 @@
-<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Upload courier transactions BACBPL</title>
-<style>
-  :root {
-    --navy:#14283a; --navy-raised:#23435a; --navy-line:#2c485d; --navy-text:#c9d6df;
-    --mint:#9ee8d0; --green:#066b55; --green-dark:#045241; --green-tint:#e6f4ef;
-    --ink:#17222d; --muted:#54636f; --line:#dbe3ea; --bg:#f2f6fa;
-  }
-  * { box-sizing:border-box; }
-  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.5 "Segoe UI",system-ui,sans-serif;
-         display:grid; grid-template-columns:240px minmax(0,1fr); min-height:100vh; }
-  h1 { font-size:24px; line-height:1.25; margin:0 0 4px; }
-  h2 { font-size:16px; margin:0 0 4px; }
-  p { margin:0; }
-  a { color:var(--green); }
-  .muted { color:var(--muted); }
-  :focus-visible { outline:3px solid #35a98a; outline-offset:2px; }
-
-  .side { background:var(--navy); color:#fff; padding:24px 16px; }
-  .brand { display:flex; gap:12px; align-items:center; margin-bottom:36px; line-height:1.35; }
-  .brand span { color:var(--navy-text); font-size:13px; display:block; }
-  .logo { width:42px; height:42px; border-radius:10px; background:var(--mint); color:var(--navy);
-          display:grid; place-items:center; font-weight:700; flex:none; }
-  .steps { list-style:none; margin:0; padding:0; display:grid; gap:6px; }
-  .steps li { display:flex; align-items:center; gap:12px; padding:10px 12px; border-radius:7px;
-              border:1px solid transparent; color:var(--navy-text); }
-  .steps b { width:24px; height:24px; border-radius:50%; border:1px solid #6d8799; display:grid;
-             place-items:center; font-size:12px; font-weight:600; flex:none; }
-  .steps .now { background:var(--navy-raised); border-color:#3b6079; color:#fff; font-weight:600; }
-  .steps .now b, .steps .past b { background:var(--mint); border-color:var(--mint); color:var(--navy); }
-
-  main { padding:36px 40px 64px; max-width:1240px; width:100%; }
-  .head { margin-bottom:24px; }
-  .panel { background:#fff; border:1px solid var(--line); border-radius:10px; padding:24px; margin-bottom:20px; }
-  .lead { border-top:4px solid var(--green); }
-  .error { background:#fdeceb; border:1px solid #e3a6a1; color:#7d1d16; border-radius:8px; padding:12px 16px; margin-bottom:20px; }
-
-  button, .button { display:inline-block; font:inherit; font-weight:600; color:#fff; background:var(--green);
-                    border:0; border-radius:7px; padding:11px 22px; cursor:pointer; text-decoration:none; }
-  button:hover, .button:hover { background:var(--green-dark); }
-  button:disabled { background:#7d8c97; cursor:default; }
-  .actions { display:flex; gap:20px; align-items:center; flex-wrap:wrap; }
-
-  .drop { position:relative; display:block; border:2px dashed #a9bcc9; border-radius:10px; background:#f8fbfc;
-          padding:44px 24px; text-align:center; margin-bottom:20px; }
-  .drop:hover, .drop.over, .drop.chosen { border-color:var(--green); background:var(--green-tint); }
-  .drop:focus-within { outline:3px solid #35a98a; outline-offset:2px; }
-  .drop input { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; }
-  .drop strong { display:block; font-size:18px; overflow-wrap:anywhere; }
-
-  .counts { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:14px; margin:0 0 20px; }
-  .counts div { background:#fff; border:1px solid var(--line); border-radius:10px; padding:16px 18px; }
-  .counts dt { color:var(--muted); font-size:14px; }
-  .counts dd { margin:2px 0 0; font-size:24px; font-weight:700; font-variant-numeric:tabular-nums; }
-  .counts .key { background:var(--green-tint); border-color:#a8d8c8; }
-  .facts { display:grid; grid-template-columns:max-content minmax(0,1fr); gap:6px 24px; margin:0 0 20px; }
-  .facts dt { color:var(--muted); }
-  .facts dd { margin:0; font-weight:600; overflow-wrap:anywhere; }
-
-  .scroll { overflow:auto; max-height:460px; border:1px solid var(--line); border-radius:7px; margin-top:12px; }
-  table { border-collapse:collapse; font-size:13px; width:100%; }
-  th, td { text-align:left; padding:8px 12px; border-bottom:1px solid var(--line); white-space:nowrap; }
-  th { background:#eaf0f4; position:sticky; top:0; }
-  tr:last-child td { border-bottom:0; }
-  .num { text-align:right; font-variant-numeric:tabular-nums; }
-
-  @media (max-width:800px) {
-    body { display:block; }
-    .side { padding:14px 16px; }
-    .brand { margin-bottom:12px; }
-    .steps { grid-template-columns:repeat(3,1fr); }
-    .steps li { padding:8px; gap:8px; font-size:13px; line-height:1.25; }
-    main { padding:24px 16px 48px; }
-    .panel { padding:18px; }
-    .facts { grid-template-columns:1fr; gap:0; }
-    .facts dd { margin-bottom:10px; }
-  }
-</style>
-</head>
-<body>
-{% set step = 3 if done else 2 if report else 1 %}
-<aside class="side">
-  <div class="brand"><div class="logo" aria-hidden="true">Y</div><div><strong>Yogayog</strong><span>Courier &amp; Cargo</span></div></div>
-  <ol class="steps" aria-label="Upload steps">
-    {% for label in ["Choose report", "Check preview", "Upload finished"] %}
-    <li class="{{ 'now' if loop.index == step else 'past' if loop.index < step }}"{% if loop.index == step %} aria-current="step"{% endif %}><b>{{ loop.index }}</b>{{ label }}</li>
-    {% endfor %}
-  </ol>
-</aside>
-
-<main>
-{% if error %}<div class="error" role="alert">{{ error }}</div>{% endif %}
+{% extends "base.html" %}
+{% set step = 3 if done else 2 if files else 1 %}
+{% block title %}Upload courier transactions BACBPL{% endblock %}
+{% block content %}
+{% if unreadable %}
+<div class="error" role="alert">
+  <strong>These files were left out:</strong>
+  {% for name, reason in unreadable %}<div>{{ name }}: {{ reason }}</div>{% endfor %}
+</div>
+{% endif %}
 
 {% if done %}
 <div class="head">
   <h1>Upload finished</h1>
-  <p class="muted">Saved to {{ target }}</p>
+  <p class="muted">{{ file_count }} {{ "file" if file_count == 1 else "files" }} saved to {{ target }}</p>
 </div>
 <dl class="counts">
   <div class="key"><dt>Rows added</dt><dd>{{ "{:,}".format(inserted) }}</dd></div>
-  <div><dt>Skipped, AWB already saved</dt><dd>{{ "{:,}".format(skipped) }}</dd></div>
+  <div><dt>Skipped, duplicate AWB</dt><dd>{{ "{:,}".format(skipped) }}</dd></div>
   <div><dt>Not uploaded, invalid</dt><dd>{{ "{:,}".format(rejected) }}</dd></div>
 </dl>
-<a class="button" href="/">Upload another report</a>
+<div class="actions"><a class="button" href="/">Upload more reports</a><a href="/shipments">Search shipments</a></div>
 
-{% elif report %}
+{% elif files %}
 <div class="head">
   <h1>Check the preview</h1>
   <p class="muted">Nothing has been saved yet.</p>
 </div>
 <dl class="counts">
   <div class="key"><dt>New rows to add</dt><dd>{{ "{:,}".format(new) }}</dd></div>
-  <div><dt>Skipped, AWB already saved</dt><dd>{{ "{:,}".format(existing) }}</dd></div>
-  <div><dt>Invalid, not uploaded</dt><dd>{{ "{:,}".format(report.rejected|length) }}</dd></div>
-  <div><dt>Undelivered, date left empty</dt><dd>{{ "{:,}".format(report.cleared_dates) }}</dd></div>
+  <div><dt>Skipped, duplicate AWB</dt><dd>{{ "{:,}".format(skipped) }}</dd></div>
+  <div><dt>Invalid, not uploaded</dt><dd>{{ "{:,}".format(rejected|length) }}</dd></div>
+  <div><dt>Undelivered, date left empty</dt><dd>{{ "{:,}".format(cleared_dates) }}</dd></div>
 </dl>
 <div class="panel lead">
-  <dl class="facts">
-    <dt>File</dt><dd>{{ filename }}</dd>
-    {% if report.period %}<dt>Report period</dt><dd>{{ report.period }}</dd>{% endif %}
-    <dt>Table</dt><dd>{{ target }}</dd>
-  </dl>
+  <h2>{{ files|length }} {{ "file" if files|length == 1 else "files" }} to upload</h2>
+  <p class="muted">Rows go to {{ target }}. If an AWB is in more than one file, the newest report is used.</p>
+  <div class="scroll files" tabindex="0" role="region" aria-label="Files"><table>
+    <tr><th>File</th><th>Report period</th><th class="num">New</th><th class="num">Skipped</th><th class="num">Invalid</th></tr>
+    {% for f in files %}<tr><td>{{ f.name }}</td><td>{{ f.period }}</td><td class="num">{{ "{:,}".format(f.new) }}</td><td class="num">{{ "{:,}".format(f.skipped) }}</td><td class="num">{{ "{:,}".format(f.rejected) }}</td></tr>{% endfor %}
+  </table></div>
   <form class="actions" method="post" action="/upload" data-busy="Uploading…">
     <input type="hidden" name="token" value="{{ token }}">
     {% if new %}<button>Add {{ "{:,}".format(new) }} rows</button>{% else %}<strong>Nothing new to add.</strong>{% endif %}
-    <a href="/">Choose a different file</a>
+    <a href="/">Choose different files</a>
   </form>
 </div>
 
-{% if report.rejected %}
+{% if rejected %}
 <div class="panel">
   <h2>Invalid rows</h2>
-  <p class="muted">These rows will not be uploaded.{% if report.rejected|length > 200 %} Showing the first 200.{% endif %}</p>
+  <p class="muted">These rows will not be uploaded.{% if rejected|length > 200 %} Showing the first 200.{% endif %}</p>
   <div class="scroll" tabindex="0" role="region" aria-label="Invalid rows"><table>
-    <tr><th>Row</th><th>AWB No.</th><th>Problem</th></tr>
-    {% for number, awb, reason in report.rejected[:200] %}<tr><td>{{ number }}</td><td>{{ awb }}</td><td>{{ reason }}</td></tr>{% endfor %}
+    <tr><th>File</th><th>Row</th><th>AWB No.</th><th>Problem</th></tr>
+    {% for name, number, awb, reason in rejected[:200] %}<tr><td>{{ name }}</td><td>{{ number }}</td><td>{{ awb }}</td><td>{{ reason }}</td></tr>{% endfor %}
   </table></div>
 </div>
 {% endif %}
 
-{% if report.time_warnings %}
+{% if time_warnings %}
 <div class="panel">
   <h2>Impossible delivery times</h2>
-  <p class="muted">These rows are uploaded with an empty delivery time. The original text stays in Last Scan if the report has it there.{% if report.time_warnings|length > 200 %} Showing the first 200.{% endif %}</p>
+  <p class="muted">These rows are uploaded with an empty delivery time. The original text stays in Last Scan if the report has it there.{% if time_warnings|length > 200 %} Showing the first 200.{% endif %}</p>
   <div class="scroll" tabindex="0" role="region" aria-label="Impossible delivery times"><table>
-    <tr><th>Row</th><th>AWB No.</th><th>Time in report</th></tr>
-    {% for number, awb, value in report.time_warnings[:200] %}<tr><td>{{ number }}</td><td>{{ awb }}</td><td>{{ value }}</td></tr>{% endfor %}
+    <tr><th>File</th><th>Row</th><th>AWB No.</th><th>Time in report</th></tr>
+    {% for name, number, awb, value in time_warnings[:200] %}<tr><td>{{ name }}</td><td>{{ number }}</td><td>{{ awb }}</td><td>{{ value }}</td></tr>{% endfor %}
   </table></div>
 </div>
 {% endif %}
@@ -157,7 +72,7 @@
   <h2>First 10 rows</h2>
   <div class="scroll" tabindex="0" role="region" aria-label="First 10 rows"><table>
     <tr>{% for c in columns %}<th{% if c.kind in ("int", "decimal") %} class="num"{% endif %}>{{ c.heading }}</th>{% endfor %}</tr>
-    {% for row in report.rows[:10] %}<tr>{% for c in columns %}<td{% if c.kind in ("int", "decimal") %} class="num"{% endif %}>{{ row[c.name] if row[c.name] is not none else "" }}</td>{% endfor %}</tr>{% endfor %}
+    {% for row in first_rows %}<tr>{% for c in columns %}<td{% if c.kind in ("int", "decimal") %} class="num"{% endif %}>{{ row[c.name]|show }}</td>{% endfor %}</tr>{% endfor %}
   </table></div>
 </div>
 
@@ -167,20 +82,22 @@
   <p class="muted">Nothing is saved until you confirm on the next page.</p>
 </div>
 <div class="panel lead">
-  <form method="post" action="/preview" enctype="multipart/form-data" data-busy="Reading file…">
+  <form method="post" action="/preview" enctype="multipart/form-data" data-busy="Reading files…">
     <label class="drop">
-      <input type="file" name="report" accept=".xls,.html,.htm" required>
-      <strong data-name>Choose ReportExcel.xls</strong>
-      <span class="muted" data-hint>Click to browse, or drop the file here</span>
+      <input type="file" name="report" accept=".xls,.html,.htm" multiple required>
+      <strong data-name>Choose report files</strong>
+      <span class="muted" data-hint>Click to browse, or drop one or more files here</span>
     </label>
     <div class="actions">
       <button>Preview</button>
-      <span class="muted">Use the file as downloaded. Saving it in Excel first can damage long numbers.</span>
+      <span class="muted">Use the files as downloaded. Saving them in Excel first can damage long numbers.</span>
     </div>
   </form>
 </div>
 {% endif %}
-</main>
+{% endblock %}
+
+{% block script %}
 <script>
   document.querySelectorAll("form[data-busy]").forEach(form => {
     const button = form.querySelector("button");
@@ -195,12 +112,14 @@
   if (drop) {
     const input = drop.querySelector("input");
     const show = () => {
-      const file = input.files[0];
-      drop.classList.toggle("chosen", !!file);
-      drop.querySelector("[data-name]").textContent = file ? file.name : "Choose ReportExcel.xls";
-      drop.querySelector("[data-hint]").textContent = file
-        ? `${(file.size / 1048576).toFixed(1)} MB. Click to choose a different file`
-        : "Click to browse, or drop the file here";
+      const files = [...input.files];
+      const size = files.reduce((sum, file) => sum + file.size, 0) / 1048576;
+      drop.classList.toggle("chosen", files.length > 0);
+      drop.querySelector("[data-name]").textContent =
+        files.length > 1 ? `${files.length} files chosen` : files.length ? files[0].name : "Choose report files";
+      drop.querySelector("[data-hint]").textContent = files.length
+        ? `${files.length > 1 ? files.map(file => file.name).join(", ") + ". " : ""}${size.toFixed(1)} MB. Click to choose again`
+        : "Click to browse, or drop one or more files here";
     };
     input.addEventListener("change", show);
     addEventListener("pageshow", show);
@@ -208,5 +127,4 @@
     for (const name of ["dragleave", "drop"]) drop.addEventListener(name, () => drop.classList.remove("over"));
   }
 </script>
-</body>
-</html>
+{% endblock %}

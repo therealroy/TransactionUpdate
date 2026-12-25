@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Search shipments BACBPL{% endblock %}
+{% block content %}
+<div class="head">
+  <h1>Search shipments</h1>
+  <p class="muted">Every shipment saved from your reports, newest booking first.</p>
+</div>
+<div class="panel lead">
+  <form class="search" method="get" action="/shipments">
+    <label class="wide">Search for<input type="search" name="q" value="{{ query.q }}" placeholder="AWB, customer, city, vendor…"></label>
+    <label>Search in<select name="column">
+      <option value="">All text columns</option>
+      {% for c in columns if c.kind == "text" %}<option value="{{ c.name }}"{% if c.name == query.column %} selected{% endif %}>{{ c.heading }}</option>{% endfor %}
+    </select></label>
+    <label>Booked from<input type="date" name="start" value="{{ query.start }}"></label>
+    <label>Booked to<input type="date" name="end" value="{{ query.end }}"></label>
+    <button>Search</button>
+  </form>
+</div>
+
+{% if rows %}
+{% macro pager() %}
+<div class="bar">
+  <span class="muted">Showing {{ "{:,}".format((number - 1) * size + 1) }} to {{ "{:,}".format((number - 1) * size + rows|length) }} of {{ "{:,}".format(total) }}</span>
+  <nav aria-label="Pages">
+    {% if number > 1 %}<a href="{{ url_for('shipments', page=number - 1, **query) }}">Previous</a>{% endif %}
+    <span>Page {{ "{:,}".format(number) }} of {{ "{:,}".format(pages) }}</span>
+    {% if number < pages %}<a href="{{ url_for('shipments', page=number + 1, **query) }}">Next</a>{% endif %}
+  </nav>
+</div>
+{% endmacro %}
+<div class="panel">
+  {{ pager() }}
+  <div class="scroll tall" tabindex="0" role="region" aria-label="Shipments"><table>
+    <tr>{% for c in columns %}<th{% if c.kind in ("int", "decimal") %} class="num"{% endif %}>{{ c.heading }}</th>{% endfor %}</tr>
+    {% for row in rows %}<tr>{% for c in columns %}<td{% if c.kind in ("int", "decimal") %} class="num"{% endif %}>{{ row[c.name]|show }}</td>{% endfor %}</tr>{% endfor %}
+  </table></div>
+  {{ pager() }}
+</div>
+{% elif not error %}
+<div class="panel">
+  {% if query.q or query.start or query.end %}
+  <h2>No shipments match this search</h2>
+  <p class="muted">Try fewer letters, all text columns or a wider date range. <a href="/shipments">Show all shipments</a></p>
+  {% else %}
+  <h2>No shipments saved yet</h2>
+  <p><a href="/">Upload a report</a> to see its shipments here.</p>
+  {% endif %}
+</div>
+{% endif %}
+{% endblock %}

@@ -8,6 +8,7 @@ from report import COLUMNS
 
 BATCH = 1000
 NAMES = [c.name for c in COLUMNS]
+TEXT_NAMES = [c.name for c in COLUMNS if c.kind == "text"]
 
 
 class TableError(Exception):
@@ -92,25 +93,26 @@ def _table_exists(cursor, table):
     return True
 
 
-def count_existing(connection, rows):
-    """How many of these AWB numbers are already in the table. Changes nothing."""
+def existing_awbs(connection, awbs):
+    """Which of these AWB numbers are already in the table, in upper case."""
     table = table_name()
     cursor = connection.cursor()
     if not _table_exists(cursor, table):
-        return 0
-    total = 0
-    for start in range(0, len(rows), BATCH):
-        awbs = [row["awb_no"] for row in rows[start:start + BATCH]]
-        marks = ",".join(["%s"] * len(awbs))
-        cursor.execute(f"SELECT COUNT(*) FROM `{table}` WHERE awb_no IN ({marks})", awbs)
-        total += cursor.fetchone()[0]
-    return total
+        return set()
+    found = set()
+    for start in range(0, len(awbs), BATCH):
+        batch = awbs[start:start + BATCH]
+        marks = ",".join(["%s"] * len(batch))
+        cursor.execute(f"SELECT awb_no FROM `{table}` WHERE awb_no IN ({marks})", batch)
+        found.update(row[0].upper() for row in cursor.fetchall())
+    return found
 
 
-def insert_rows(connection, rows):
+def insert_rows(connection, files):
     """Insert new AWBs and skip existing ones. Returns (inserted, skipped).
 
-    Everything is one transaction: if any row fails, nothing is saved.
+    files gives one list of rows per report. Everything is one transaction: if
+    any row of any file fails, nothing is saved.
     """
     table = table_name()
     cursor = connection.cursor()
@@ -119,21 +121,59 @@ def insert_rows(connection, rows):
 
     columns = ", ".join(NAMES)
     one_row = "(" + ", ".join(["%s"] * len(NAMES)) + ")"
-    inserted = 0
+    inserted = total = 0
     try:
-        for start in range(0, len(rows), BATCH):
-            batch = rows[start:start + BATCH]
-            # awb_no = awb_no leaves an existing row untouched. INSERT IGNORE is
-            # not used because it would also hide real data errors.
-            cursor.execute(
-                f"INSERT INTO `{table}` ({columns}) VALUES "
-                + ", ".join([one_row] * len(batch))
-                + f" ON DUPLICATE KEY UPDATE awb_no = `{table}`.awb_no",
-                [row[name] for row in batch for name in NAMES],
-            )
-            inserted += cursor.rowcount
+        for rows in files:
+            total += len(rows)
+            for start in range(0, len(rows), BATCH):
+                batch = rows[start:start + BATCH]
+                # awb_no = awb_no leaves an existing row untouched. INSERT IGNORE
+                # is not used because it would also hide real data errors.
+                cursor.execute(
+                    f"INSERT INTO `{table}` ({columns}) VALUES "
+                    + ", ".join([one_row] * len(batch))
+                    + f" ON DUPLICATE KEY UPDATE awb_no = `{table}`.awb_no",
+                    [row[name] for row in batch for name in NAMES],
+                )
+                inserted += cursor.rowcount
         connection.commit()
     except Exception:
         connection.rollback()
         raise
-    return inserted, len(rows) - inserted
+    return inserted, total - inserted
+
+
+def search(connection, text="", column="", start=None, end=None, page=1, size=50):
+    """Find saved shipments, newest first. Returns (rows, total, page).
+
+    text is looked for anywhere in one text column, or in all of them.
+    """
+    table = table_name()
+    cursor = connection.cursor(dictionary=True)
+    plain = connection.cursor()
+    if not _table_exists(plain, table):
+        return [], 0, 1
+
+    where, values = ["1 = 1"], []
+    if text:
+        names = [column] if column in TEXT_NAMES else TEXT_NAMES
+        pattern = "%" + re.sub(r"([!%_])", r"!\1", text) + "%"
+        where.append("(" + " OR ".join(f"{name} LIKE %s ESCAPE '!'" for name in names) + ")")
+        values += [pattern] * len(names)
+    if start:
+        where.append("booking_date >= %s")
+        values.append(start)
+    if end:
+        where.append("booking_date <= %s")
+        values.append(end)
+    condition = " AND ".join(where)
+
+    plain.execute(f"SELECT COUNT(*) FROM `{table}` WHERE {condition}", values)
+    total = plain.fetchone()[0]
+    page = min(max(page, 1), max(1, -(-total // size)))
+    cursor.execute(
+        f"SELECT {', '.join(NAMES)} FROM `{table}` WHERE {condition} "
+        "ORDER BY booking_date DESC, id DESC LIMIT %s OFFSET %s",
+        values + [size, (page - 1) * size],
+    )
+    return cursor.fetchall(), total, page
